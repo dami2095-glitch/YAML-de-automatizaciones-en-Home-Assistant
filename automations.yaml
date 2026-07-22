@@ -19,6 +19,7 @@
     - wed
     - tue
     - mon
+    - sat
   actions:
   - action: scene.turn_on
     metadata: {}
