@@ -1,0 +1,243 @@
+- id: '1766415458795'
+  alias: Llegada oficina
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.puerta_oficina_puerta
+    from:
+    - 'off'
+    to:
+    - 'on'
+  conditions:
+  - condition: time
+    after: 08:30:00
+    before: 09:00:00
+    weekday:
+    - fri
+    - thu
+    - wed
+    - tue
+    - mon
+  actions:
+  - action: scene.turn_on
+    metadata: {}
+    target:
+      entity_id: scene.buenos_dias_oficina
+    data: {}
+  mode: single
+- id: '1772117516638'
+  alias: 'Prueba RFID: Luz y Registro'
+  description: Enciende/Apaga luz y registra quién fue mediante el sistema de Etiquetas
+  triggers:
+  - tag_id: '3061629983'
+    trigger: tag
+  actions:
+  - action: light.toggle
+    target:
+      entity_id: light.espalda
+  - action: logbook.log
+    data:
+      name: Control de Acceso
+      message: '{{ trigger.event.data.name }} ha conmutado la luz.'
+  - action: notify.persistent_notification
+    data:
+      title: Acceso RFID
+      message: El usuario {{ trigger.event.data.name }} acaba de pasar su tarjeta.
+  mode: queued
+- id: '1779803187897'
+  alias: Botón Zigbee → Toggle reja principal
+  description: Al presionar el botón Zigbee (single press) hace toggle del switch
+    de la reja (Tuya)
+  triggers:
+  - domain: mqtt
+    device_id: b5555962d08cabc52e315aeb2a977cf1
+    type: action
+    subtype: single
+    trigger: device
+  conditions: []
+  actions:
+  - action: switch.toggle
+    target:
+      entity_id: switch.oficina_reja_puerta_principal
+    data: {}
+  mode: single
+- id: '1781956137362'
+  alias: Cromatix - Detectar presencia matutina 07:30-10:00
+  description: Marca presencia si algún sensor de Alarmo se activa entre 07:30 y 10:00.
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.puerta_taller_puerta
+    - binary_sensor.sai_sala_principal_occupancy
+    - binary_sensor.sensor_puerta_oficina_contact
+    to: 'on'
+  conditions:
+  - condition: time
+    after: 07:30:00
+    before: '10:00:00'
+    weekday:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+    - sat
+  - condition: state
+    entity_id: input_boolean.presencia_am_cromatix
+    state: 'off'
+  - condition: state
+    entity_id: alarm_control_panel.alarmo
+    state: disarmed
+  actions:
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.presencia_am_cromatix
+  - action: notify.mobile_app_iphone_de_alejandro
+    data:
+      title: Cromatix
+      message: Presencia detectada. Alarma queda desarmada durante el día.
+  mode: single
+- id: '1782063680393'
+  alias: Cromatix - Alarma intrusión - 3 notif críticas iOS
+  description: Cuando Alarmo Cromatix gatilla intrusión, manda 3 notificaciones críticas
+    al iPhone y al iPad con sonido fuerte
+  triggers:
+  - trigger: state
+    entity_id: alarm_control_panel.alarmo
+    to: triggered
+  conditions: []
+  actions:
+  - data:
+      title: "\U0001F6A8 CROMATIX - INTRUSIÓN"
+      message: Movimiento o puerta detectada - {{ now().strftime('%H:%M:%S') }}
+      data:
+        push:
+          sound:
+            name: default
+            critical: 1
+            volume: 1
+          interruption-level: critical
+        persistent: true
+        actions:
+        - action: CROMATIX_DISARM
+          title: Desarmar
+          destructive: true
+        - action: CROMATIX_FALSE_ALARM
+          title: Falsa alarma
+    action: notify.mobile_app_iphone_de_alejandro
+  - data:
+      title: "\U0001F6A8 CROMATIX - INTRUSIÓN"
+      message: Movimiento o puerta detectada - {{ now().strftime('%H:%M:%S') }}
+      data:
+        push:
+          sound:
+            name: default
+            critical: 1
+            volume: 1
+          interruption-level: critical
+        persistent: true
+    action: notify.mobile_app_ipad_cromatix
+  - delay: 00:00:08
+  - data:
+      title: "\U0001F6A8 Cromatix (2/3)"
+      message: Seguimiento - revisa cámaras
+      data:
+        push:
+          sound:
+            name: default
+            critical: 1
+            volume: 1
+          interruption-level: critical
+        persistent: true
+    action: notify.mobile_app_iphone_de_alejandro
+  - delay: 00:00:12
+  - data:
+      title: "\U0001F6A8 Cromatix (3/3)"
+      message: Última alerta - responde
+      data:
+        push:
+          sound:
+            name: default
+            critical: 1
+            volume: 1
+          interruption-level: critical
+        persistent: true
+    action: notify.mobile_app_iphone_de_alejandro
+  mode: restart
+- id: '1782821052281'
+  alias: Cromatix - Armar Alarmo 19:30 diario
+  description: Arma la alarma de Cromatix automáticamente todos los días a las 19:30
+  triggers:
+  - trigger: time
+    at: '19:30:00'
+  conditions: []
+  actions:
+  - action: alarm_control_panel.alarm_arm_away
+    target:
+      entity_id: alarm_control_panel.alarmo
+  mode: single
+- id: '1782821797461'
+  alias: Cromatix - Auto-desarmar matutino 07:30 (L-S)
+  description: Desarma Alarmo a las 07:30 (L-S) y abre la ventana de presencia.
+  triggers:
+  - trigger: time
+    at: 07:30:00
+  conditions:
+  - condition: time
+    weekday:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+    - sat
+  - condition: state
+    entity_id: alarm_control_panel.alarmo
+    state: armed_away
+  actions:
+  - action: alarm_control_panel.alarm_disarm
+    target:
+      entity_id: alarm_control_panel.alarmo
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.presencia_am_cromatix
+  - action: notify.mobile_app_iphone_de_alejandro
+    data:
+      title: Cromatix
+      message: Alarma desarmada. Ventana de presencia hasta 10:00.
+  mode: single
+- id: '1782821828819'
+  alias: Cromatix - Rearmar 10:00 si no hubo presencia (L-S)
+  description: Si a las 10:00 no se detectó presencia, rearma Alarmo en modo armed_away.
+  triggers:
+  - trigger: time
+    at: '10:00:00'
+  conditions:
+  - condition: time
+    weekday:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+    - sat
+  - condition: state
+    entity_id: alarm_control_panel.alarmo
+    state: disarmed
+  - condition: state
+    entity_id: input_boolean.presencia_am_cromatix
+    state: 'off'
+  actions:
+  - action: alarm_control_panel.alarm_arm_away
+    target:
+      entity_id: alarm_control_panel.alarmo
+  - action: notify.mobile_app_iphone_de_alejandro
+    data:
+      title: "\U0001F6A8 Cromatix - Alarma REARMADA"
+      message: No se detectó presencia entre 07:30 y 10:00. Rearmada por seguridad.
+      data:
+        push:
+          interruption-level: time-sensitive
+          sound: default
+  mode: single
